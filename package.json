@@ -1,0 +1,21 @@
+{
+  "name": "azconsequence",
+  "version": "0.2.0",
+  "description": "AZConsequence by Aziel Eliab - retrospective causal reconstruction and investigative audit engine with a hash-linked, tamper-evident lattice and a public-info 4DMap pattern-chain bridge (Peace -> Clarity -> Service)",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Aziel Eliab",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AzielEliab/AZConsequence.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "demo": "node src/cli.mjs fixtures/hvac.synthetic.json",
+    "start": "node src/server.mjs",
+    "sync:worker": "node scripts/sync-worker-assets.mjs"
+  }
+}

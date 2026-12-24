@@ -1,0 +1,15 @@
+{
+ "schema_version":"azc.scenarios.v1",
+ "case_id":"hvac-synthetic",
+ "observation":"Synthetic compressor failure; fabricated priors and observation likelihoods for arithmetic demonstration only.",
+ "partition_asserted":true,
+ "conditional_independence_asserted":true,
+ "hypotheses":[{"id":"thermal","prior":0.4,"other":false},{"id":"electrical","prior":0.3,"other":false},{"id":"combined","prior":0.2,"other":false},{"id":"other","prior":0.1,"other":true}],
+ "evidence_groups":[
+  {"id":"source-a","lineage_id":"family-a","availability":"observed","likelihoods":{"thermal":0.75,"electrical":0.20,"combined":0.80,"other":0.15}},
+  {"id":"source-a-copy","lineage_id":"family-a","availability":"observed","likelihoods":{"thermal":0.75,"electrical":0.20,"combined":0.80,"other":0.15}},
+  {"id":"source-b","lineage_id":"family-b","availability":"observed","likelihoods":{"thermal":0.60,"electrical":0.40,"combined":0.70,"other":0.25}},
+  {"id":"source-c","lineage_id":"family-c","availability":"unavailable"}
+ ],
+ "sensitivity_grid":[0,0.25,0.5,1]
+}
