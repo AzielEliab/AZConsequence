@@ -3,11 +3,11 @@
 import { scoreScenarios } from "./core.mjs";
 import { validateCase, parseCase, parseStrictJson } from "./validator.mjs";
 import { Lattice, verifyChain, digestOf, POLICY } from "./lattice.mjs";
-import { privacyGate, splitCase, buildPatternEntry, verifyPatternChain, evidenceGaps, BLOCKED } from "./pattern-chain.mjs";
+import { privacyGate, splitCase, buildPatternEntry, computeEntryHash, verifyPatternChain, evidenceGaps, BLOCKED } from "./pattern-chain.mjs";
 
 export const VERSION = "0.2.0";
 export const OPS = Object.freeze(["health", "describe_domain", "validate_case", "score_scenarios", "trace_gaps", "compare_models", "report_preview", "verify_export"]);
-const HONESTY = Object.freeze({ confidence_kind: "MODEL_CONDITIONAL_UNCALIBRATED", causal_conclusion: "ABSTAINED", policy: POLICY });
+const HONESTY = Object.freeze({ confidence_kind: "MODEL_CONDITIONAL_UNCALIBRATED", causal_conclusion: "ABSTAINED", policy: POLICY, live: false, signed: false });
 const isObj = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
 
 export function health() {
@@ -55,8 +55,52 @@ function scoreStrict(payload) {
   return { ...u, scenario, result: scoreScenarios(scenario) };
 }
 
+/**
+ * Separate diagnostic fields (handoff section 08). Never collapsed into one truth/confidence score.
+ * feasible_state, observation_coverage, model_posterior, calibration_status, sensitivity_interval,
+ * identification_status, unresolved_alternatives.
+ */
+export function diagnostics(result, scenario) {
+  const groups = Array.isArray(scenario?.evidence_groups) ? scenario.evidence_groups : [];
+  const observed = groups.filter((g) => g.availability === "observed");
+  const unavailable = groups.filter((g) => g.availability === "unavailable");
+  const lineages = new Set(groups.map((g) => g.lineage_id));
+  const used = new Set(result.families_used || []);
+  const post = Array.isArray(result.posterior) ? result.posterior : null;
+  const top = post ? Math.max(...post.map((x) => x.p)) : null;
+  return {
+    feasible_state: {
+      status: result.status === "MODEL_MISMATCH" ? "NO_FEASIBLE_SCENARIO" : "DECLARED_PARTITION_NOT_EXCLUDED",
+      scenarios: (scenario?.hypotheses || []).map((h) => ({ id: h.id, feasible: post ? (post.find((x) => x.id === h.id)?.p ?? 0) > 0 : false })),
+      note: "feasibility is relative to the caller-declared partition and likelihoods; no temporal or physical constraint solver is run",
+    },
+    observation_coverage: {
+      declared_groups: groups.length,
+      observed_groups: observed.length,
+      unavailable_groups: unavailable.length,
+      declared_lineages: lineages.size,
+      used_lineages: used.size,
+      ratio: lineages.size ? used.size / lineages.size : null,
+      unavailable: [...(result.unavailable || [])],
+      note: "usable evidence families / declared evidence families; absence of an observation is not negative evidence",
+    },
+    model_posterior: post ? post.map((x) => ({ id: x.id, p: x.p })) : null,
+    calibration_status: "UNCALIBRATED",
+    sensitivity_interval: {
+      kind: "SENSITIVITY_GRID_RANGE",
+      ranges: result.grid_ranges ? result.grid_ranges.map((g) => ({ id: g.id, min: g.min, max: g.max })) : null,
+      note: "a tested finite grid yields a grid range only, not a guaranteed global bound",
+    },
+    identification_status: "NOT_IDENTIFIED",
+    unresolved_alternatives: post ? post.filter((x) => x.p > 0).map((x) => x.id).sort() : (scenario?.hypotheses || []).map((h) => h.id).sort(),
+    top_weight: top,
+  };
+}
+
 export function score_scenarios(payload) {
-  return scoreStrict(payload).result;
+  const { scenario, result } = scoreStrict(payload);
+  const { top_weight, ...diag } = diagnostics(result, scenario);
+  return { ...result, ...diag, ...HONESTY };
 }
 
 export function trace_gaps(payload) {
@@ -96,7 +140,9 @@ export function report_preview(payload) {
     scenarios: result.posterior ? result.posterior.map((x) => ({ id: x.id, model_conditional_weight: x.p, grid_range: result.grid_ranges?.find((g) => g.id === x.id) ?? null })) : null,
     rank_unstable: result.rank_unstable ?? null, families_used: result.families_used, duplicates_ignored: result.duplicates_ignored, unavailable: result.unavailable,
     assumptions: result.assumptions, limitations: ["weights are conditional on caller-declared partition, priors, likelihoods and independence", "no calibrated probability", "no causal verdict", "grid ranges are not global guarantees"],
-    summary: "Competing scenarios ranked by model-conditional weight only. No cause is established.", ...HONESTY,
+    summary: "Competing scenarios ranked by model-conditional weight only. No cause is established.",
+    ...(({ top_weight, ...d }) => d)(diagnostics(result, scenario)),
+    ...HONESTY,
   };
 }
 
@@ -145,8 +191,8 @@ export async function exportPattern(lattice, patternChain, payload, { recorded_a
     scored = await scoreAndRecord(lattice, scenario, { recorded_at });
     receipt = scored.receipt;
   }
-  const prev = patternChain.length ? patternChain[patternChain.length - 1].entry_hash : undefined;
-  const built = await buildPatternEntry({ kase, result, receipt, seq: patternChain.length + 1, ...(prev ? { prev_hash: prev } : {}) });
+  const prev = patternChain.length ? await computeEntryHash(patternChain[patternChain.length - 1]) : undefined;
+  const built = await buildPatternEntry({ kase, result, receipt, seq: String(patternChain.length), recorded_at, scenario, ...(prev ? { prev } : {}) });
   if (built.exported) {
     patternChain.push(built.entry);
     built.export_receipt = await lattice.append({ case_id: scenario.case_id, kind: "EXPORT_4DMAP", operation: "export_4dmap", input: receipt, output: built.entry, recorded_at });

@@ -84,8 +84,8 @@ async function readBody(request) {
 
 async function api(request, env, url) {
   const p = url.pathname, m = request.method;
-  if (p === "/api/health" && m === "GET") return json({ ...(await dispatch("health")), worker: "azconsequence-download-tracker", version: VERSION, deployed_claim: false });
-  if (p === "/api/stats" && m === "GET") return json(await stats(env));
+  if (p === "/api/health" && m === "GET") return json({ ...(await dispatch("health")), worker: "azconsequence-download-tracker", version: VERSION, deployed_claim: false, live: false, signed: false });
+  if (p === "/api/stats" && m === "GET") return json({ ...(await stats(env)), live: false, signed: false, deployed_claim: false });
   if (p === "/api/download" && (m === "GET" || m === "HEAD")) {
     const d = parseDims(url.searchParams);
     const n = m === "GET" ? await bump(store(env), counterKey(d)) : null;

@@ -78,3 +78,29 @@ Serves the workbench UI and the engine API, `/api/health`, `/api/stats`, and `/a
 ## Reference material
 
 The engineering handoff is kept verbatim in [`docs/GROK_HANDOFF.md`](docs/GROK_HANDOFF.md). License: Apache-2.0. Forks are always allowed.
+
+## 4DMap ingest envelope alignment (`4dm.pattern_chain.azconsequence.v1`)
+
+Exported public-info pattern-chain entries use the envelope that `AzielEliab/4dmap` (draft PR #18) validates on ingest. The privacy gate is unchanged and still fails closed with `exported: false, reason: "PERSONAL_OR_NON_PUBLIC_BLOCKED"`.
+
+| Field | Value |
+| --- | --- |
+| `schema` | `"4dm.pattern_chain.azconsequence.v1"` |
+| `chain` | `"azconsequence"` |
+| `link_kind` | `"scenario_link_only"` |
+| `baseline_promotion` | `false` |
+| `personal` / `public_info` | `false` / `true` |
+| `case_id` | non-empty string |
+| `receipt_hash` | 64 lowercase hex (the case's lattice receipt) |
+| `prev` | previous entry `h`; 64 zeros at genesis |
+| `seq` | string integer from `"0"` |
+| `recorded_at` | RFC3339 UTC with `Z` (caller `--recorded-at` or receipt time normalized to UTC; otherwise the export clock). Never null |
+| `temporal_window` | `{start, end, basis}`; RFC3339 UTC or null. Declared partial dates (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`) are widened to the half-open `[start, end)` interval and the declared values are kept in `basis` |
+| `spatial_region` | public object or `null`; fabricated `0,0` coordinates are never emitted; placed coordinates need a declared uncertainty |
+| `top_scenarios` | `[{id, label, posterior, range?, feasible?}]`, highest weight first |
+| `rank_unstable` | boolean |
+| `evidence_gaps` | array of strings |
+| `source_refs` | optional array of 64-hex card or receipt hashes (Plane C scenario references only) |
+| `h` | optional `SHA-256("4DM-PATTERN-AZCONSEQUENCE-V1" \|\| 0x00 \|\| JCS(core))`, the same hash 4DMap computes |
+
+`score_scenarios` and `report_preview` also report the separate diagnostic fields `feasible_state`, `observation_coverage`, `model_posterior`, `calibration_status`, `sensitivity_interval`, `identification_status` and `unresolved_alternatives`; they are never collapsed into one score. Operations and Worker health/status outputs carry `live: false` and `signed: false`. The direct CLI scoring output stays byte-for-byte identical to the reference result.

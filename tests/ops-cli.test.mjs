@@ -40,8 +40,10 @@ test("validate_case accepts object and raw text, reports gate", async () => {
   assert.equal(bad.valid, false);
 });
 test("score_scenarios matches reference result exactly and applies strict checks", () => {
-  assert.deepEqual(ops.score_scenarios(get()), expected);
-  assert.deepEqual(ops.score_scenarios(raw("hvac.synthetic.json")), expected);
+  const REF = ["case_id", "schema_version", "engine_version", "confidence_kind", "causal_conclusion", "families_used", "duplicates_ignored", "unavailable", "assumptions", "status", "posterior", "rank_unstable", "sensitivity_grid", "grid_ranges", "notes", "reason"];
+  const refOnly = (r) => Object.fromEntries(Object.entries(r).filter(([k]) => REF.includes(k)));
+  assert.deepEqual(refOnly(ops.score_scenarios(get())), expected);
+  assert.deepEqual(refOnly(ops.score_scenarios(raw("hvac.synthetic.json"))), expected);
   const a = get(); a.extra = true;
   assert.throws(() => ops.score_scenarios(a), /unknown field/);
   assert.throws(() => ops.score_scenarios(raw("hvac.synthetic.json").replace('"prior":0.4', '"prior":0.4,"prior":0.1')), /duplicate/);
@@ -138,4 +140,23 @@ test("CLI missing file fails cleanly", () => {
   const r = cli("score", "/nonexistent/azc.json");
   assert.equal(r.status, 1);
   assert.match(r.stderr, /INVALID/);
+});
+
+const DIAG = ["feasible_state", "observation_coverage", "model_posterior", "calibration_status", "sensitivity_interval", "identification_status", "unresolved_alternatives"];
+test("score_scenarios and report_preview keep the seven diagnostic fields separate", () => {
+  for (const r of [ops.score_scenarios(get()), ops.report_preview(get())]) {
+    for (const k of DIAG) assert.ok(Object.hasOwn(r, k), k);
+    assert.equal(r.calibration_status, "UNCALIBRATED");
+    assert.equal(r.identification_status, "NOT_IDENTIFIED");
+    assert.deepEqual(r.model_posterior, expected.posterior);
+    assert.equal(r.observation_coverage.unavailable_groups, 1);
+    assert.deepEqual(r.observation_coverage.unavailable, ["source-c"]);
+    assert.equal(r.sensitivity_interval.kind, "SENSITIVITY_GRID_RANGE");
+    assert.ok(Array.isArray(r.unresolved_alternatives) && r.unresolved_alternatives.length >= 2);
+    assert.equal(Object.hasOwn(r, "truth_score"), false);
+  }
+});
+test("every operation carries live:false and signed:false honesty flags", async () => {
+  const outs = [await ops.dispatch("health"), ops.describe_domain(), ops.validate_case(get()), ops.score_scenarios(get()), ops.trace_gaps(get()), ops.compare_models({ left: get(), right: get() }), ops.report_preview(get()), await ops.verify_export({ lattice: [] })];
+  for (const o of outs) { assert.equal(o.live, false); assert.equal(o.signed, false); }
 });

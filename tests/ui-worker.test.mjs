@@ -144,3 +144,17 @@ test("wrangler config does not deploy and declares assets", () => {
   assert.match(toml, /main = "src\/index.js"/);
   assert.match(toml, /does NOT deploy/);
 });
+
+test("Worker health and stats carry live:false and signed:false", async () => {
+  for (const p of ["/api/health", "/api/stats"]) {
+    const j = await (await worker.fetch(new Request("https://w.example" + p), { ASSETS: assets })).json();
+    assert.equal(j.live, false, p);
+    assert.equal(j.signed, false, p);
+  }
+});
+test("UI has no visible 15:20 or identity-lock chrome and no .az names", () => {
+  for (const f of ["index.html", "app.js"]) {
+    assert.doesNotMatch(ui(f), /15:20|identity[- ]lock/i, f);
+    assert.doesNotMatch(ui(f), /\.az(?![a-z])/i, f);
+  }
+});
