@@ -1,0 +1,79 @@
+{
+  "schema_version": "azc.scenarios.v1",
+  "case_id": "personal-case-example",
+  "observation": "Synthetic private maintenance case for a personally owned unit; fabricated values to demonstrate the fail-closed privacy gate.",
+  "partition_asserted": true,
+  "conditional_independence_asserted": true,
+  "hypotheses": [
+    {
+      "id": "thermal",
+      "prior": 0.4,
+      "other": false
+    },
+    {
+      "id": "electrical",
+      "prior": 0.3,
+      "other": false
+    },
+    {
+      "id": "combined",
+      "prior": 0.2,
+      "other": false
+    },
+    {
+      "id": "other",
+      "prior": 0.1,
+      "other": true
+    }
+  ],
+  "evidence_groups": [
+    {
+      "id": "source-a",
+      "lineage_id": "family-a",
+      "availability": "observed",
+      "likelihoods": {
+        "thermal": 0.75,
+        "electrical": 0.2,
+        "combined": 0.8,
+        "other": 0.15
+      }
+    },
+    {
+      "id": "source-a-copy",
+      "lineage_id": "family-a",
+      "availability": "observed",
+      "likelihoods": {
+        "thermal": 0.75,
+        "electrical": 0.2,
+        "combined": 0.8,
+        "other": 0.15
+      }
+    },
+    {
+      "id": "source-b",
+      "lineage_id": "family-b",
+      "availability": "observed",
+      "likelihoods": {
+        "thermal": 0.6,
+        "electrical": 0.4,
+        "combined": 0.7,
+        "other": 0.25
+      }
+    },
+    {
+      "id": "source-c",
+      "lineage_id": "family-c",
+      "availability": "unavailable"
+    }
+  ],
+  "sensitivity_grid": [
+    0,
+    0.25,
+    0.5,
+    1
+  ],
+  "visibility": {
+    "personal": true,
+    "public_info": false
+  }
+}

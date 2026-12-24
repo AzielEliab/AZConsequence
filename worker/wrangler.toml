@@ -1,0 +1,22 @@
+# AZConsequence download tracker + workbench Worker (Cloudflare).
+# This repository does NOT deploy the Worker. Deploy only after AuditBot review and Aziel Eliab approval.
+name = "azconsequence-download-tracker"
+main = "src/index.js"
+compatibility_date = "2026-12-17"
+workers_dev = true
+
+# KV namespace for download counters (key layout project|owner|repo|branch|fork).
+# Create your own namespace and put its id here before any approved deploy:
+#   npx wrangler kv namespace create AZCONSEQUENCE_DOWNLOADS
+# Without the binding the Worker falls back to a per-isolate in-memory counter.
+# [[kv_namespaces]]
+# binding = "DOWNLOADS"
+# id = "<your-namespace-id>"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[observability]
+enabled = true

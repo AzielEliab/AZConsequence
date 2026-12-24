@@ -1,0 +1,156 @@
+{
+  "case_id": "hvac-synthetic",
+  "schema_version": "azc.result.v1",
+  "engine_version": "0.1.0",
+  "confidence_kind": "MODEL_CONDITIONAL_UNCALIBRATED",
+  "causal_conclusion": "ABSTAINED",
+  "families_used": [
+    "family-a",
+    "family-b"
+  ],
+  "duplicates_ignored": [
+    "source-a-copy"
+  ],
+  "unavailable": [
+    "source-c"
+  ],
+  "assumptions": [
+    "exclusive exhaustive proposed partition including other",
+    "conditional independence asserted between families, not independently verified",
+    "likelihoods provided by caller, not verified or estimated",
+    "no intervention or causal identification performed"
+  ],
+  "status": "SCORED_MODEL_ONLY",
+  "posterior": [
+    {
+      "id": "thermal",
+      "p": 0.5629397967161845
+    },
+    {
+      "id": "electrical",
+      "p": 0.07505863956215791
+    },
+    {
+      "id": "combined",
+      "p": 0.3502736512900703
+    },
+    {
+      "id": "other",
+      "p": 0.011727912431587181
+    }
+  ],
+  "rank_unstable": true,
+  "sensitivity_grid": [
+    {
+      "alpha": 0,
+      "posterior": [
+        {
+          "id": "thermal",
+          "p": 0.5629397967161845
+        },
+        {
+          "id": "electrical",
+          "p": 0.07505863956215791
+        },
+        {
+          "id": "combined",
+          "p": 0.3502736512900703
+        },
+        {
+          "id": "other",
+          "p": 0.011727912431587181
+        }
+      ]
+    },
+    {
+      "alpha": 0.25,
+      "posterior": [
+        {
+          "id": "thermal",
+          "p": 0.5257327021855172
+        },
+        {
+          "id": "electrical",
+          "p": 0.074126296706617
+        },
+        {
+          "id": "combined",
+          "p": 0.38352301339510525
+        },
+        {
+          "id": "other",
+          "p": 0.016617987712760605
+        }
+      ]
+    },
+    {
+      "alpha": 0.5,
+      "posterior": [
+        {
+          "id": "thermal",
+          "p": 0.4861832536879285
+        },
+        {
+          "id": "electrical",
+          "p": 0.07313525867442347
+        },
+        {
+          "id": "combined",
+          "p": 0.4188655724080616
+        },
+        {
+          "id": "other",
+          "p": 0.021815915229586525
+        }
+      ]
+    },
+    {
+      "alpha": 1,
+      "posterior": [
+        {
+          "id": "thermal",
+          "p": 0.3991130820399113
+        },
+        {
+          "id": "electrical",
+          "p": 0.07095343680709539
+        },
+        {
+          "id": "combined",
+          "p": 0.4966740576496674
+        },
+        {
+          "id": "other",
+          "p": 0.03325942350332593
+        }
+      ]
+    }
+  ],
+  "grid_ranges": [
+    {
+      "id": "thermal",
+      "min": 0.3991130820399113,
+      "max": 0.5629397967161845
+    },
+    {
+      "id": "electrical",
+      "min": 0.07095343680709539,
+      "max": 0.07505863956215791
+    },
+    {
+      "id": "combined",
+      "min": 0.3502736512900703,
+      "max": 0.4966740576496674
+    },
+    {
+      "id": "other",
+      "min": 0.011727912431587181,
+      "max": 0.03325942350332593
+    }
+  ],
+  "notes": [
+    "grid bounds not global guarantees",
+    "unavailable observations contribute no likelihood",
+    "no evidence authenticity or lineage validation performed"
+  ]
+}

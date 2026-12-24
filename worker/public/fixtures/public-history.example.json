@@ -1,0 +1,89 @@
+{
+  "schema_version": "azc.scenarios.v1",
+  "case_id": "public-history-tambora-1816",
+  "observation": "Public historical record: unusually cold summer in 1816 across parts of the North Atlantic ('year without a summer'). Example preset; priors and likelihoods are invented for demonstration and are not measurements.",
+  "partition_asserted": true,
+  "conditional_independence_asserted": true,
+  "hypotheses": [
+    {
+      "id": "volcanic_forcing",
+      "prior": 0.45,
+      "other": false
+    },
+    {
+      "id": "solar_variability",
+      "prior": 0.15,
+      "other": false
+    },
+    {
+      "id": "internal_variability",
+      "prior": 0.25,
+      "other": false
+    },
+    {
+      "id": "other",
+      "prior": 0.15,
+      "other": true
+    }
+  ],
+  "evidence_groups": [
+    {
+      "id": "ice-core-sulfate",
+      "lineage_id": "ice-core-records",
+      "availability": "observed",
+      "likelihoods": {
+        "volcanic_forcing": 0.8,
+        "solar_variability": 0.1,
+        "internal_variability": 0.15,
+        "other": 0.2
+      }
+    },
+    {
+      "id": "eruption-reports-1815",
+      "lineage_id": "eruption-chronicles",
+      "availability": "observed",
+      "likelihoods": {
+        "volcanic_forcing": 0.85,
+        "solar_variability": 0.3,
+        "internal_variability": 0.3,
+        "other": 0.3
+      }
+    },
+    {
+      "id": "contemporary-weather-diaries",
+      "lineage_id": "weather-diaries",
+      "availability": "observed",
+      "likelihoods": {
+        "volcanic_forcing": 0.6,
+        "solar_variability": 0.5,
+        "internal_variability": 0.55,
+        "other": 0.5
+      }
+    },
+    {
+      "id": "solar-proxy-series",
+      "lineage_id": "solar-proxies",
+      "availability": "unavailable"
+    }
+  ],
+  "sensitivity_grid": [
+    0,
+    0.25,
+    0.5
+  ],
+  "visibility": {
+    "personal": false,
+    "public_info": true,
+    "personal_data_flags": []
+  },
+  "temporal_window": {
+    "start": "1815-04",
+    "end": "1816-12",
+    "precision": "month"
+  },
+  "spatial_region": {
+    "public": true,
+    "label": "North Atlantic region (public historical context)",
+    "uncertainty_km": 1500
+  }
+}

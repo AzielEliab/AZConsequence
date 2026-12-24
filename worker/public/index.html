@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AZConsequence — Retrospective Causal Reconstruction Workbench by Aziel Eliab</title>
+<meta name="description" content="AZConsequence by Aziel Eliab: local-first retrospective causal reconstruction and investigative audit workbench with a hash-linked, tamper-evident lattice. Model-conditional, uncalibrated; abstains from causal verdicts.">
+<meta name="author" content="Aziel Eliab">
+<link rel="icon" href="sigil.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <svg class="sigil" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Everblooming sigil"><circle cx="32" cy="32" r="30" fill="#120f0a" stroke="#e4b84a" stroke-width="2"/><path fill="#e4b84a" d="M32 6 37.6 22.2 54.8 22.4 41 32.6 46.2 49 32 39.2 17.8 49 23 32.6 9.2 22.4 26.4 22.2Z"/><g fill="#c8456b"><ellipse cx="32" cy="27" rx="4.2" ry="6"/><ellipse cx="32" cy="27" rx="4.2" ry="6" transform="rotate(72 32 32)"/><ellipse cx="32" cy="27" rx="4.2" ry="6" transform="rotate(144 32 32)"/><ellipse cx="32" cy="27" rx="4.2" ry="6" transform="rotate(216 32 32)"/><ellipse cx="32" cy="27" rx="4.2" ry="6" transform="rotate(288 32 32)"/></g><circle cx="32" cy="32" r="3" fill="#fff3c4"/></svg>
+  <div>
+    <h1>AZConsequence</h1>
+    <p class="tag">Retrospective causal reconstruction &amp; investigative audit engine · by <strong>Aziel Eliab</strong></p>
+    <p class="lens" aria-label="Lamb Lens order">Lamb Lens: <b>Peace</b> → <b>Clarity</b> → <b>Service</b></p>
+  </div>
+  <nav aria-label="Sections"><a href="#workbench">Workbench</a> · <a href="#lattice">Lattice</a> · <a href="#pattern">4DMap</a> · <a href="#download">Download</a> · <a href="#about-aziel">About Aziel</a></nav>
+</header>
+
+<main>
+<section class="notice" role="note">
+  <strong>Honest scope:</strong> every weight shown is <code>MODEL_CONDITIONAL_UNCALIBRATED</code> and every result carries <code>causal_conclusion: "ABSTAINED"</code>.
+  AZConsequence ranks competing scenarios conditional on the declared partition, priors and likelihoods. It never establishes a cause. Standalone local software; not a live deployment.
+</section>
+
+<section id="workbench" class="grid">
+  <div class="card">
+    <h2>Case editor</h2>
+    <div class="row">
+      <label for="preset">Preset</label>
+      <select id="preset">
+        <option value="hvac.synthetic.json">HVAC synthetic fixture (invented values)</option>
+        <option value="public-history.example.json">Public historical example (non-personal, invented likelihoods)</option>
+        <option value="personal.example.json">Personal case example (blocked from 4DMap)</option>
+      </select>
+      <button id="load" type="button">Load preset</button>
+    </div>
+    <label for="editor">Case JSON (<code>azc.scenarios.v1</code>; optional <code>visibility</code>, <code>temporal_window</code>, <code>spatial_region</code>)</label>
+    <textarea id="editor" spellcheck="false" rows="22" aria-describedby="editor-status"></textarea>
+    <div class="row">
+      <button id="validate" type="button">Validate</button>
+      <button id="score" type="button" class="primary">Score &amp; seal receipt</button>
+      <button id="gaps" type="button">Trace gaps</button>
+      <button id="report" type="button">Report preview</button>
+    </div>
+    <p id="editor-status" class="status" aria-live="polite"></p>
+  </div>
+
+  <div class="card">
+    <h2>Scenario weights</h2>
+    <div id="banner" class="banner hidden" role="alert"></div>
+    <div id="bars" class="bars"><p class="muted">Score a case to see model-conditional weights.</p></div>
+    <dl id="meta" class="meta"></dl>
+    <h3>Gap tracer (<code>trace_gaps</code>)</h3>
+    <ul id="gaplist" class="gaps"><li class="muted">No trace yet.</li></ul>
+    <details><summary>Raw result</summary><pre id="raw"></pre></details>
+  </div>
+</section>
+
+<section id="lattice" class="card">
+  <h2>Hash-chain lattice</h2>
+  <p class="muted">Each run, evidence update, correction and export appends a hash-linked, tamper-evident receipt. New evidence reopens a case as a new versioned link; past links are never rewritten.</p>
+  <div class="row"><button id="verify" type="button" class="primary">Verify chain</button><span id="verify-status" class="status" aria-live="polite"></span></div>
+  <div class="tablewrap"><table id="chain"><thead><tr><th>seq</th><th>case</th><th>rev</th><th>kind</th><th>supersedes</th><th>prev_hash</th><th>input_sha256</th><th>output_sha256</th><th>receipt_hash</th><th>policy</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section id="pattern" class="card">
+  <h2>4DMap Public-Info Pattern Chain</h2>
+  <p class="muted">A consequence is exported to the <code>azconsequence</code> pattern chain only when <code>visibility.personal === false</code> and <code>visibility.public_info === true</code> and no personal-data flag is set. Anything missing or ambiguous fails closed. Exports are scenario links only and never promote a 4DMap baseline.</p>
+  <div class="row"><button id="export" type="button" class="primary">Preview / export current case</button></div>
+  <div id="export-result" class="export" aria-live="polite"><p class="muted">No export attempted.</p></div>
+  <h3>Pattern chain entries</h3>
+  <pre id="pattern-entries">[]</pre>
+</section>
+
+<section id="download" class="card">
+  <h2>Download</h2>
+  <p><a class="button" href="https://github.com/AzielEliab/AZConsequence/archive/refs/heads/main.zip" rel="noopener">Download AZConsequence (GitHub source archive)</a>
+     <a class="button" href="/api/download" rel="noopener">Counted download (Worker)</a></p>
+  <p class="muted">Requires Node 22+. No npm dependencies. Run <code>npm start</code> for this workbench at <code>http://127.0.0.1:8477/</code>. Forks are always allowed.</p>
+</section>
+
+<section id="launch" class="card">
+  <h2>Launch tags</h2>
+  <ul class="tags">
+    <li>#AZConsequence</li><li>#AZConsequenceWorkbench</li><li>#HashLinkedLattice</li><li>#TamperEvidentReceipts</li><li>#RetrospectiveReconstruction</li><li>#CompetingScenarios</li><li>#EvidenceGaps</li><li>#SensitivityGrid</li><li>#4DMapPatternChain</li><li>#PublicInfoOnly</li><li>#LambLens</li><li>#PeaceClarityService</li><li>#AzielEliab</li>
+  </ul>
+</section>
+
+<section id="about-aziel" class="card about">
+  <svg class="sigil" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Everblooming sigil"><circle cx="32" cy="32" r="30" fill="#120f0a" stroke="#e4b84a" stroke-width="2"/><path fill="#e4b84a" d="M32 6 37.6 22.2 54.8 22.4 41 32.6 46.2 49 32 39.2 17.8 49 23 32.6 9.2 22.4 26.4 22.2Z"/><g fill="#c8456b"><ellipse cx="32" cy="27" rx="4.2" ry="6"/><ellipse cx="32" cy="27" rx="4.2" ry="6" transform="rotate(72 32 32)"/><ellipse cx="32" cy="27" rx="4.2" ry="6" transform="rotate(144 32 32)"/><ellipse cx="32" cy="27" rx="4.2" ry="6" transform="rotate(216 32 32)"/><ellipse cx="32" cy="27" rx="4.2" ry="6" transform="rotate(288 32 32)"/></g><circle cx="32" cy="32" r="3" fill="#fff3c4"/></svg>
+  <div>
+    <h2>About Aziel</h2>
+    <p><strong>Aziel Eliab</strong> is an online pseudonymous developer, researcher, author, and digital-rights activist. Aziel designs local-first, auditable software: hash-linked lattices, provenance receipts, and tools that keep uncertainty visible instead of hiding it behind a single score.</p>
+    <p>AZConsequence follows that approach: start from an observed consequence, lay out competing explanations, show what evidence is missing, and abstain from causal verdicts the evidence does not support.</p>
+    <p><a href="https://github.com/AzielEliab" rel="noopener">github.com/AzielEliab</a></p>
+  </div>
+</section>
+</main>
+<footer><p>AZConsequence · Aziel Eliab · Apache-2.0 · Peace → Clarity → Service · Receipts are hash-linked and tamper-evident; a hash verifies bytes, not truth.</p></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

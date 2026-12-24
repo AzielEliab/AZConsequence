@@ -1,0 +1,17 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "$id":"urn:azc:scenarios:v1",
+ "type":"object",
+ "required":["schema_version","case_id","observation","partition_asserted","conditional_independence_asserted","hypotheses","evidence_groups"],
+ "properties":{
+  "schema_version":{"const":"azc.scenarios.v1"},
+  "case_id":{"$ref":"#/$defs/id"},
+  "observation":{"type":"string","minLength":1,"maxLength":4096},
+  "partition_asserted":{"const":true},"conditional_independence_asserted":{"const":true},
+  "hypotheses":{"type":"array","minItems":2,"maxItems":32,"items":{"type":"object","required":["id","prior","other"],"properties":{"id":{"$ref":"#/$defs/id"},"prior":{"type":"number","exclusiveMinimum":0,"maximum":1},"other":{"type":"boolean"}}}},
+  "evidence_groups":{"type":"array","maxItems":256,"items":{"type":"object","required":["id","lineage_id","availability"],"properties":{"id":{"$ref":"#/$defs/id"},"lineage_id":{"$ref":"#/$defs/id"},"availability":{"enum":["observed","unavailable"]},"likelihoods":{"type":"object","propertyNames":{"$ref":"#/$defs/id"},"additionalProperties":{"type":"number","minimum":0,"maximum":1}}},"allOf":[{"if":{"properties":{"availability":{"const":"observed"}}},"then":{"required":["likelihoods"]},"else":{"not":{"required":["likelihoods"]}}}]}},
+  "sensitivity_grid":{"type":"array","minItems":1,"maxItems":21,"items":{"type":"number","minimum":0,"maximum":1}}
+ },
+ "$defs":{"id":{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,63}$","not":{"enum":["constructor","prototype","__proto__"]}}},
+ "$comment":"Cross-field constraints enforced by reference validator: unique IDs, one other, priors normalized, likelihood key coverage, same-lineage consistency, and declared partition/independence. Actual assertions need external validation. JSON duplicate-key rejection and strict unknown-field handling are production hardening tasks."
+}
