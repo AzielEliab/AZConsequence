@@ -15,6 +15,10 @@ const UI_FILES = { "/": "index.html", "/index.html": "index.html", "/styles.css"
 const TYPES = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", svg: "image/svg+xml" };
 const CSP = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 
+// Bound per-isolate in-memory state so unauthenticated POSTs cannot grow it without limit.
+export const MAX_MEMORY_ENTRIES = 256;
+export const SCORE_KINDS = Object.freeze(["CASE_RUN", "EVIDENCE_UPDATE", "CORRECTION"]);
+const isJsonContentType = (v) => typeof v === "string" && /^application\/json\s*(;.*)?$/i.test(v.trim());
 // Per-isolate fallback counter used only when the DOWNLOADS KV binding is absent.
 const memory = new Map();
 const memLattice = new Lattice();
@@ -93,6 +97,7 @@ async function api(request, env, url) {
   }
   if (!p.startsWith("/api/")) return null;
   try {
+    if (m === "POST" && !isJsonContentType(request.headers.get("content-type"))) return json({ error: "UNSUPPORTED_MEDIA_TYPE", message: "POST requires Content-Type: application/json" }, 415);
     const body = m === "POST" ? await readBody(request) : {};
     if (p === "/api/presets" && m === "GET") {
       const out = [];
@@ -102,8 +107,15 @@ async function api(request, env, url) {
     if (p === "/api/lattice" && m === "GET") return json({ receipts: memLattice.toJSON(), verification: await verifyChain(memLattice.toJSON()), storage: "per-isolate memory" });
     if (p === "/api/lattice/verify" && m === "POST") return json(await verifyChain(body && body.receipts ? body.receipts : memLattice.toJSON()));
     if (p === "/api/pattern-chain" && m === "GET") return json({ entries: memPattern, verification: await verifyPatternChain(memPattern), storage: "per-isolate memory" });
-    if (p === "/api/score" && m === "POST") { const r = await scoreAndRecord(memLattice, body.case ?? body, { kind: body.kind ?? null, reason: body.reason ?? null }); return json({ result: r.result, receipt: r.receipt, lattice_length: memLattice.length }); }
-    if (p === "/api/export-4dmap" && m === "POST") return json(await exportPattern(memLattice, memPattern, body.case ?? body));
+    if (p === "/api/score" && m === "POST") {
+      if (body && body.kind !== undefined && body.kind !== null && !SCORE_KINDS.includes(body.kind)) return json({ error: "INVALID_KIND", message: "kind on /api/score must be one of " + SCORE_KINDS.join(", ") }, 400);
+      if (memLattice.length >= MAX_MEMORY_ENTRIES) return json({ error: "LATTICE_FULL", message: "in-memory lattice is capped at " + MAX_MEMORY_ENTRIES + " receipts", lattice_length: memLattice.length }, 429);
+      const r = await scoreAndRecord(memLattice, body.case ?? body, { kind: body.kind ?? null, reason: body.reason ?? null }); return json({ result: r.result, receipt: r.receipt, lattice_length: memLattice.length }); }
+    if (p === "/api/export-4dmap" && m === "POST") {
+      if (memPattern.length >= MAX_MEMORY_ENTRIES) return json({ error: "PATTERN_CHAIN_FULL", message: "in-memory pattern chain is capped at " + MAX_MEMORY_ENTRIES + " entries" }, 429);
+      if (memLattice.length + 2 > MAX_MEMORY_ENTRIES) return json({ error: "LATTICE_FULL", message: "in-memory lattice is capped at " + MAX_MEMORY_ENTRIES + " receipts" }, 429);
+      return json(await exportPattern(memLattice, memPattern, body.case ?? body));
+    }
     const om = /^\/api\/op\/([a-z_]+)$/.exec(p);
     if (om && m === "POST") { if (!OPS.includes(om[1])) return json({ error: "unknown op" }, 404); return json(await dispatch(om[1], body)); }
   } catch (e) {

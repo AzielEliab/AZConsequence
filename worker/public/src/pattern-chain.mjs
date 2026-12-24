@@ -48,10 +48,24 @@ export function privacyGate(kase) {
 }
 
 /** Split a case into the strict azc.scenarios.v1 body and the bridge extension fields. */
+const RESERVED = new Set(["__proto__", "constructor", "prototype"]);
+const put = (target, k, v) => Object.defineProperty(target, k, { value: v, enumerable: true, writable: true, configurable: true });
+
+/** True when an object is not a plain object (prototype is neither Object.prototype nor null). */
+export const isNonPlainObject = (x) => isObj(x) && Object.getPrototypeOf(x) !== Object.prototype && Object.getPrototypeOf(x) !== null;
+
 export function splitCase(kase) {
   if (!isObj(kase)) return { scenario: kase, ext: {} };
   const scenario = {}, ext = {};
-  for (const [k, v] of Object.entries(kase)) (k === "visibility" || CASE_KEYS.includes(k) ? ext : scenario)[k] = v;
+  // defineProperty copies so a "__proto__" key can never invoke the prototype setter and hide fields.
+  for (const k of Object.getOwnPropertyNames(kase)) {
+    if (!Object.prototype.propertyIsEnumerable.call(kase, k) && !RESERVED.has(k)) continue;
+    const v = kase[k];
+    if (RESERVED.has(k)) { put(scenario, k, v); continue; } // kept visible so strict validation rejects it
+    put(k === "visibility" || CASE_KEYS.includes(k) ? ext : scenario, k, v);
+  }
+  // A non-plain prototype is carried onto the scenario body so validateCase rejects it.
+  if (isNonPlainObject(kase)) Object.setPrototypeOf(scenario, Object.getPrototypeOf(kase));
   return { scenario, ext };
 }
 
@@ -67,7 +81,9 @@ export function evidenceGaps(result, kase) {
 
 const pad = (n, w = 2) => String(n).padStart(w, "0");
 const utc = (ms) => new Date(ms).toISOString().replace(/\.000Z$/, "Z");
-const daysInMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+// setUTCFullYear avoids Date.UTC's mapping of years 0..99 to 1900..1999.
+function utcMidnight(y, mIndex, d) { const t = new Date(0); t.setUTCFullYear(y, mIndex, d); t.setUTCHours(0, 0, 0, 0); return t.getTime(); }
+const daysInMonth = (y, m) => new Date(utcMidnight(y, m, 0)).getUTCDate();
 function validYMD(y, m, d) { return m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m); }
 
 /** Normalize a caller timestamp (ISO-8601 with zone) to an RFC3339 UTC "Z" string; null if invalid. */
@@ -96,12 +112,12 @@ function bound(v) {
   const z = toUtcZ(v);
   return z === null ? null : { exact: z, unit: "instant" };
 }
-const startMs = (b) => (b.exact !== undefined ? Date.parse(b.exact) : Date.UTC(b.y, b.mo - 1, b.d));
+const startMs = (b) => (b.exact !== undefined ? Date.parse(b.exact) : utcMidnight(b.y, b.mo - 1, b.d));
 function endExclusiveMs(b) {
   if (b.exact !== undefined) return Date.parse(b.exact);
-  if (b.unit === "year") return Date.UTC(b.y + 1, 0, 1);
-  if (b.unit === "month") return Date.UTC(b.y, b.mo, 1);
-  return Date.UTC(b.y, b.mo - 1, b.d + 1);
+  if (b.unit === "year") return utcMidnight(b.y + 1, 0, 1);
+  if (b.unit === "month") return utcMidnight(b.y, b.mo, 1);
+  return utcMidnight(b.y, b.mo - 1, b.d + 1);
 }
 
 /**
@@ -286,7 +302,8 @@ export async function verifyPatternChain(entries, { expected_head = null } = {})
     if (!Array.isArray(e.evidence_gaps) || e.evidence_gaps.some((g) => typeof g !== "string")) errors.push(at + ": evidence_gaps must be strings");
     if (e.source_refs !== undefined && (!Array.isArray(e.source_refs) || e.source_refs.some((x) => typeof x !== "string" || !HEX64.test(x)))) errors.push(at + ": source_refs");
     let h; try { h = await computeEntryHash(e); } catch (err) { errors.push(at + ": " + err.message); break; }
-    if (e.h !== undefined && h !== e.h) errors.push(at + ": h mismatch (tampered)");
+    if (typeof e.h !== "string" || !HEX64.test(e.h)) errors.push(at + ": h missing or not 64 lowercase hex");
+    else if (h !== e.h) errors.push(at + ": h mismatch (tampered)");
     prev = h;
   }
   const head = entries.length ? prev : GENESIS_HASH;

@@ -91,6 +91,23 @@ export function parseStrictJson(text) {
 }
 
 const isObj = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+
+/**
+ * Reject reserved key names (__proto__, constructor, prototype) at any depth and any object whose
+ * prototype is neither Object.prototype nor null, so inherited properties can never satisfy validation.
+ */
+export function shapeErrors(value, path = "", errors = [], seen = new Set(), depth = 0) {
+  if (value === null || typeof value !== "object" || depth > 64 || seen.has(value)) return errors;
+  seen.add(value);
+  if (Array.isArray(value)) { value.forEach((x, n) => shapeErrors(x, path + "/" + n, errors, seen, depth + 1)); return errors; }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) errors.push({ code: "NON_PLAIN_OBJECT", path, message: "object prototype is neither Object.prototype nor null" });
+  for (const k of Object.getOwnPropertyNames(value)) {
+    if (RESERVED.has(k)) errors.push({ code: "RESERVED_KEY", path: path + "/" + k, message: "reserved key " + JSON.stringify(k) + " is not allowed" });
+    shapeErrors(Object.getOwnPropertyDescriptor(value, k)?.value, path + "/" + k.replace(/~/g, "~0").replace(/\//g, "~1"), errors, seen, depth + 1);
+  }
+  return errors;
+}
 function unknown(obj, allowed, path, errors) {
   for (const k of Object.keys(obj)) {
     if (!allowed.includes(k)) errors.push({ code: "UNKNOWN_FIELD", path: path + "/" + k, message: "unknown field " + JSON.stringify(k) + (RESERVED.has(k) ? " (reserved name)" : "") });
@@ -124,7 +141,7 @@ export function validateCase(input) {
   if (typeof input === "string") {
     try { obj = parseStrictJson(input); } catch (e) { return { valid: false, errors: [{ code: e.code || "JSON_SYNTAX", path: e.path || "", message: e.message }] }; }
   }
-  const errors = unknownFieldErrors(obj);
+  const errors = [...shapeErrors(obj), ...unknownFieldErrors(obj)];
   if (errors.length) return { valid: false, errors };
   try {
     const n = coreValidate(obj);

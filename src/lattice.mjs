@@ -7,6 +7,7 @@ export const GENESIS_HASH = "0".repeat(64);
 const DOMAIN = "AZC:standalone:receipt:v1\u0000";
 export const KINDS = Object.freeze(["CASE_RUN", "EVIDENCE_UPDATE", "CORRECTION", "EXPORT_4DMAP"]);
 const ID = /^[a-z][a-z0-9_-]{0,63}$/;
+const RECEIPT_KEYS = ["schema_version", "seq", "prev_hash", "case_id", "case_revision", "kind", "operation", "supersedes_seq", "reason", "input_sha256", "output_sha256", "recorded_at", "canonicalization", "hash_algorithm", "policy", "confidence_kind", "causal_conclusion", "receipt_hash"].sort().join(",");
 const fail = (s) => { throw new TypeError(s); };
 
 export function canonicalize(value) {
@@ -123,6 +124,7 @@ export async function verifyChain(chain, { expected_head = null, expected_length
     const r = receipts[i];
     const at = "receipt[" + i + "]";
     if (!r || typeof r !== "object" || Array.isArray(r)) { errors.push(at + ": not an object"); break; }
+    if (Object.getOwnPropertyNames(r).sort().join(",") !== RECEIPT_KEYS) errors.push(at + ": receipt key set is not exactly the azc.receipt.v1 key set");
     if (r.seq !== i + 1) errors.push(at + ": seq " + JSON.stringify(r.seq) + " expected " + (i + 1) + " (reorder, deletion, or insertion)");
     if (r.prev_hash !== prev) errors.push(at + ": prev_hash does not link to previous receipt");
     if (r.schema_version !== RECEIPT_SCHEMA) errors.push(at + ": schema_version");

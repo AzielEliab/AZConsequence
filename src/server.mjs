@@ -11,6 +11,10 @@ import { verifyPatternChain } from "./pattern-chain.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml" };
+// Bound shared in-memory state so unauthenticated POSTs cannot grow it without limit.
+export const MAX_MEMORY_ENTRIES = 256;
+export const SCORE_KINDS = Object.freeze(["CASE_RUN", "EVIDENCE_UPDATE", "CORRECTION"]);
+const isJsonContentType = (v) => typeof v === "string" && /^application\/json\s*(;.*)?$/i.test(v.trim());
 const CSP = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 
 export function createWorkbench() {
@@ -27,10 +31,14 @@ export function createWorkbench() {
     if (method === "POST" && path === "/api/lattice/verify") return [200, await verifyChain(body && body.receipts ? body.receipts : lattice.toJSON())];
     if (method === "GET" && path === "/api/pattern-chain") return [200, { entries: pattern, verification: await verifyPatternChain(pattern) }];
     if (method === "POST" && path === "/api/score") {
+      if (body && body.kind !== undefined && body.kind !== null && !SCORE_KINDS.includes(body.kind)) return [400, { error: "INVALID_KIND", message: "kind on /api/score must be one of " + SCORE_KINDS.join(", ") }];
+      if (lattice.length >= MAX_MEMORY_ENTRIES) return [429, { error: "LATTICE_FULL", message: "in-memory lattice is capped at " + MAX_MEMORY_ENTRIES + " receipts", lattice_length: lattice.length }];
       const r = await scoreAndRecord(lattice, body.case ?? body, { kind: body.kind ?? null, reason: body.reason ?? null });
       return [200, { result: r.result, receipt: r.receipt, lattice_length: lattice.length }];
     }
     if (method === "POST" && path === "/api/export-4dmap") {
+      if (pattern.length >= MAX_MEMORY_ENTRIES) return [429, { error: "PATTERN_CHAIN_FULL", message: "in-memory pattern chain is capped at " + MAX_MEMORY_ENTRIES + " entries" }];
+      if (lattice.length + 2 > MAX_MEMORY_ENTRIES) return [429, { error: "LATTICE_FULL", message: "in-memory lattice is capped at " + MAX_MEMORY_ENTRIES + " receipts" }];
       const r = await exportPattern(lattice, pattern, body.case ?? body);
       return [200, r];
     }
@@ -47,6 +55,7 @@ export function createWorkbench() {
     const send = (status, type, data) => { res.writeHead(status, { "Content-Type": type, "Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" }); res.end(data); };
     try {
       if (url.pathname.startsWith("/api/")) {
+        if (req.method === "POST" && !isJsonContentType(req.headers["content-type"])) { send(415, TYPES[".json"], JSON.stringify({ error: "UNSUPPORTED_MEDIA_TYPE", message: "POST requires Content-Type: application/json" })); return; }
         let text = "";
         for await (const chunk of req) { text += chunk; if (text.length > MAX_JSON_BYTES) { send(413, TYPES[".json"], JSON.stringify({ error: "too large" })); return; } }
         const [status, obj] = await api(req.method, url.pathname, text);

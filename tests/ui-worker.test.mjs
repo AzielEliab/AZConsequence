@@ -52,7 +52,7 @@ test("local server serves UI, assets, modules and fixtures", async () => {
 });
 test("local server scores, seals, verifies, and applies the 4DMap gate", async () => {
   await withServer(async (b) => {
-    const post = (p, body) => fetch(b + p, { method: "POST", body });
+    const post = (p, body) => fetch(b + p, { method: "POST", headers: { "Content-Type": "application/json" }, body });
     const s = await (await post("/api/score", fx("hvac.synthetic.json"))).json();
     assert.equal(s.result.status, "SCORED_MODEL_ONLY");
     assert.equal(s.receipt.seq, 1);
@@ -130,7 +130,7 @@ test("worker dims parsing sanitizes identifiers", () => {
   assert.equal(counterKey(parseDims(new URLSearchParams("repo=other/AZConsequence"))), "azconsequence|other|AZConsequence|main|1");
 });
 test("worker engine API: strict validation, lattice, 4DMap gate", async () => {
-  const post = (p, body) => worker.fetch(new Request("https://w.example" + p, { method: "POST", body }), { ASSETS: assets });
+  const post = (p, body) => worker.fetch(new Request("https://w.example" + p, { method: "POST", headers: { "Content-Type": "application/json" }, body }), { ASSETS: assets });
   const s = await (await post("/api/score", fx("hvac.synthetic.json"))).json();
   assert.equal(s.result.causal_conclusion, "ABSTAINED");
   assert.equal((await post("/api/score", '{"a":1,"a":2}')).status, 400);
