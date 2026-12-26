@@ -21,8 +21,11 @@ export const SCORE_KINDS = Object.freeze(["CASE_RUN", "EVIDENCE_UPDATE", "CORREC
 const isJsonContentType = (v) => typeof v === "string" && /^application\/json\s*(;.*)?$/i.test(v.trim());
 // Per-isolate fallback counter used only when the DOWNLOADS KV binding is absent.
 const memory = new Map();
+// Page views are kept apart from the download-key map so the 256 download-key cap never blocks view counting.
+let memoryViews = 0;
+const VIEWS_KEY = PROJECT + ":views";
 let memoryCounterOverflow = 0;
-/** Number of keys currently held by the per-isolate fallback counter (bounded by MAX_MEMORY_ENTRIES). */
+/** Number of download keys currently held by the per-isolate fallback counter (bounded by MAX_MEMORY_ENTRIES; views excluded). */
 export const memoryCounterSize = () => memory.size;
 /** Number of fallback-counter writes refused because the in-memory cap was reached. */
 export const memoryCounterRefused = () => memoryCounterOverflow;
@@ -41,14 +44,17 @@ const json = (body, status = 200) => new Response(JSON.stringify(body, null, 2),
 
 function store(env) {
   if (env && env.DOWNLOADS && typeof env.DOWNLOADS.get === "function") return { kind: "kv", get: (k) => env.DOWNLOADS.get(k), put: (k, v) => env.DOWNLOADS.put(k, v), list: async () => { const keys = []; let cursor; do { const p = await env.DOWNLOADS.list(cursor ? { cursor } : {}); keys.push(...(p.keys || []).map((k) => k.name)); cursor = p.list_complete ? undefined : p.cursor; } while (cursor); return keys; } };
-  return { kind: "memory", get: async (k) => memory.get(k) ?? null, put: async (k, v) => {
+  return { kind: "memory", get: async (k) => (k === VIEWS_KEY ? (memoryViews ? String(memoryViews) : null) : (memory.get(k) ?? null)), put: async (k, v) => {
+    if (k === VIEWS_KEY) { memoryViews = parseInt(v, 10) || 0; return true; }
     // Cap the fallback counter so varying owner/repo/branch/fork cannot grow isolate memory without limit.
     // Existing keys keep counting; new keys beyond the cap are not stored (the download still redirects).
-    if (!memory.has(k) && memory.size >= MAX_MEMORY_ENTRIES) { memoryCounterOverflow += 1; return; }
+    if (!memory.has(k) && memory.size >= MAX_MEMORY_ENTRIES) { memoryCounterOverflow += 1; return false; }
     memory.set(k, v);
+    return true;
   }, list: async () => [...memory.keys()] };
 }
-async function bump(s, key) { const n = (parseInt((await s.get(key)) || "0", 10) || 0) + 1; await s.put(key, String(n)); return n; }
+/** Increment a counter. Returns the new count, or null when the write was refused by the in-memory cap. */
+async function bump(s, key) { const n = (parseInt((await s.get(key)) || "0", 10) || 0) + 1; const stored = await s.put(key, String(n)); return stored === false ? null : n; }
 
 // Strict download-dimension validation: bounded length, safe charset, no prototype-pollution keys.
 export const MAX_DIM_LENGTH = 100;
@@ -57,9 +63,13 @@ const POLLUTION_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 const SAFE_SEGMENT = /^[A-Za-z0-9._-]+$/;
 const SAFE_BRANCH = /^[A-Za-z0-9._\/-]+$/;
 const isPollution = (v) => typeof v === "string" && POLLUTION_KEYS.has(v.toLowerCase());
+// Any name inherited from Object.prototype (valueOf, toString, hasOwnProperty, __defineGetter__, ...) is reserved,
+// so dimension values can never collide with object internals in stats aggregation.
+const isReservedName = (v) => typeof v === "string" && (isPollution(v) || v in Object.prototype);
+const hasReservedSegment = (v) => typeof v === "string" && (isReservedName(v) || v.split("/").some(isReservedName));
 function badDim(field, value) {
   if (typeof value !== "string" || value.length < 1 || value.length > MAX_DIM_LENGTH) return field + " must be 1-" + MAX_DIM_LENGTH + " characters";
-  if (isPollution(value) || value.split("/").some(isPollution)) return field + " uses a reserved key";
+  if (hasReservedSegment(value)) return field + " uses a reserved key";
   return null;
 }
 /**
@@ -68,7 +78,7 @@ function badDim(field, value) {
  */
 export function validateDims(params) {
   for (const key of params.keys()) {
-    if (isPollution(key) || isPollution(key.replace(/^.*\[|\]$/g, ""))) return { ok: false, field: key, message: "reserved parameter name" };
+    if (isReservedName(key) || isReservedName(key.replace(/^.*\[|\]$/g, ""))) return { ok: false, field: key, message: "reserved parameter name" };
   }
   for (const field of DIM_KEYS) {
     if (!params.has(field)) continue;
@@ -106,7 +116,9 @@ export const counterKey = (d) => [PROJECT, d.owner, d.repo, d.branch, d.fork].jo
 
 async function stats(env) {
   const s = store(env);
-  const by_branch = {}, by_repo = {}, by_fork = { "0": 0, "1": 0 }, breakdown = [];
+  // Null-prototype maps so dimension names can never read or write Object.prototype members.
+  const by_branch = Object.create(null), by_repo = Object.create(null), by_fork = Object.assign(Object.create(null), { "0": 0, "1": 0 }), breakdown = [];
+  const add = (map, key, n) => { map[key] = (Object.hasOwn(map, key) ? map[key] : 0) + n; };
   let downloads = 0;
   for (const k of await s.list()) {
     const parts = k.split("|");
@@ -115,9 +127,9 @@ async function stats(env) {
     if (n <= 0) continue;
     const [, owner, repo, branch, fork] = parts;
     downloads += n;
-    by_branch[branch] = (by_branch[branch] || 0) + n;
-    by_repo[owner + "/" + repo] = (by_repo[owner + "/" + repo] || 0) + n;
-    by_fork[fork === "1" ? "1" : "0"] += n;
+    add(by_branch, branch, n);
+    add(by_repo, owner + "/" + repo, n);
+    add(by_fork, fork === "1" ? "1" : "0", n);
     breakdown.push({ owner, repo, branch, fork: fork === "1" ? "1" : "0", count: n });
   }
   return { project: PROJECT, downloads, views: parseInt((await s.get(PROJECT + ":views")) || "0", 10) || 0, by_branch, by_repo, by_fork, breakdown, counter_store: s.kind, key_layout: "project|owner|repo|branch|fork", note: "Counts are summed across branches and forks. Forks are identified by GitHub owner/repo." };
@@ -154,7 +166,14 @@ async function api(request, env, url) {
     if (!v.ok) return json({ error: "INVALID_DOWNLOAD_DIMS", field: v.field, message: v.message }, 400);
     const d = parseDims(url.searchParams);
     const n = m === "GET" ? await bump(store(env), counterKey(d)) : null;
-    return new Response(null, { status: 302, headers: { Location: downloadTarget(d), "Cache-Control": "no-store", "X-AZConsequence-Download-Count": n === null ? "" : String(n), "X-AZConsequence-Dims": counterKey(d), ...SEC_API } });
+    const headers = { Location: downloadTarget(d), "Cache-Control": "no-store", "X-AZConsequence-Dims": counterKey(d), ...SEC_API };
+    if (m === "GET" && n === null) {
+      // Not counted because the in-memory fallback is full: do not report a count that was never stored.
+      headers["X-AZConsequence-Download-Capped"] = "1";
+    } else {
+      headers["X-AZConsequence-Download-Count"] = n === null ? "" : String(n);
+    }
+    return new Response(null, { status: 302, headers });
   }
   if (!p.startsWith("/api/")) return null;
   try {
