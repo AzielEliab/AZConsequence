@@ -104,3 +104,9 @@ Exported public-info pattern-chain entries use the envelope that `AzielEliab/4dm
 | `h` | optional `SHA-256("4DM-PATTERN-AZCONSEQUENCE-V1" \|\| 0x00 \|\| JCS(core))`, the same hash 4DMap computes |
 
 `score_scenarios` and `report_preview` also report the separate diagnostic fields `feasible_state`, `observation_coverage`, `model_posterior`, `calibration_status`, `sensitivity_interval`, `identification_status` and `unresolved_alternatives`; they are never collapsed into one score. Operations and Worker health/status outputs carry `live: false` and `signed: false`. The direct CLI scoring output stays byte-for-byte identical to the reference result.
+
+## Integration Status Update
+
+- `AzielEliab/aziel-runtime#429` is merged, and the `azconsequence` engine is live on https://aziel-runtime.vibelock.workers.dev through the FragGate door.
+- `AzielEliab/4dmap#18` is merged; 4DMap ingests the `4dm.pattern_chain.azconsequence.v1` non-personal public-info pattern chain.
+- The standalone AZConsequence Worker (`worker/`, configured as `azconsequence` for `azconsequence.vibelock.workers.dev`) remains `deployed: false`, pending `DOWNLOADS` KV setup and AuditBot deploy clearance. The Worker serves `/llms.txt` and a `1200×630` `/og.png` share card, sends HSTS, `X-Frame-Options: DENY` and `Permissions-Policy` on every response, validates download `owner`/`repo`/`branch`/`fork`/`project` inputs strictly (HTTP 400 on malformed or reserved keys), and caps the in-memory fallback download counter at 256 keys when KV is unset.

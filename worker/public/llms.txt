@@ -1,0 +1,40 @@
+# AZConsequence
+
+> AZConsequence by Aziel Eliab is a retrospective causal reconstruction and investigative audit engine. It starts from an observed consequence, scores competing scenario explanations conditional on a caller-declared partition, priors and likelihoods, shows which evidence is missing, and reports when the ranking is unstable.
+
+Every result carries `confidence_kind: "MODEL_CONDITIONAL_UNCALIBRATED"` and `causal_conclusion: "ABSTAINED"`. AZConsequence never establishes a cause and never claims calibrated probabilities.
+
+Lamb Lens order: Peace → Clarity → Service.
+
+## Standalone CLI and workbench UI
+
+- Source: https://github.com/AzielEliab/AZConsequence
+- Download: https://github.com/AzielEliab/AZConsequence/archive/refs/heads/main.zip
+- CLI (Node 22+, no npm dependencies): `node src/cli.mjs <case.json>`, plus `validate`, `trace-gaps`, `verify-chain`, and `export-4dmap`.
+- Local workbench UI: `npm start` serves it at http://127.0.0.1:8477/ (local only).
+- Receipts are hash-linked and tamper-evident. `verify-chain` fails closed on tamper, reorder, deletion, insertion, replay or fork. A valid chain verifies bytes and link order, not factual truth.
+- Strict input validation rejects duplicate JSON keys and unknown fields.
+
+## Aziel Runtime integration (live)
+
+- `AzielEliab/aziel-runtime` PR #429 is merged, and the `azconsequence` engine is live on https://aziel-runtime.vibelock.workers.dev through the FragGate door (`POST /v1/fraggate/call`).
+- Operations: `health`, `describe_domain`, `validate_case`, `score_scenarios`, `trace_gaps`, `compare_models`, `report_preview`, `verify_export`.
+- Runtime receipts use the 15-key `azconsequence.receipt.v1` schema.
+- FragGate refuses prototype-pollution payloads (for example a raw `"__proto__"` key) with `AZC-PROTOTYPE-POLLUTION`.
+
+## 4DMap public-info pattern chain
+
+- `AzielEliab/4dmap` PR #18 is merged. Public-info exports use the `4dm.pattern_chain.azconsequence.v1` envelope.
+- The chain is non-personal public-info only: a case is exported only when `visibility.personal === false` and `visibility.public_info === true` and no personal-data flag is set. Otherwise the export fails closed with `exported: false, reason: "PERSONAL_OR_NON_PUBLIC_BLOCKED"`.
+- Entries are scenario links only (`link_kind: "scenario_link_only"`, `baseline_promotion: false`).
+
+## Standalone Worker status
+
+- The standalone AZConsequence Worker in `worker/` is implemented and tested locally but is **not deployed** (`deployed: false`). Deployment waits for `DOWNLOADS` KV setup, AuditBot review and Aziel Eliab approval.
+- When approved, it is configured as Worker `azconsequence` (intended host azconsequence.vibelock.workers.dev) and serves this file, `/og.png`, the workbench UI, the engine API, and `/api/download` with branch/fork download counters.
+
+## About Aziel
+
+Aziel Eliab is an online pseudonymous developer, researcher, author, and digital-rights activist. https://github.com/AzielEliab
+
+License: Apache-2.0. Forks are always allowed.
